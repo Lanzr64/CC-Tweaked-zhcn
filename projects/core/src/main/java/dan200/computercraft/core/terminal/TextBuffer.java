@@ -37,7 +37,7 @@ public class TextBuffer {
         var start = 0;
         for (var i = 0; i + 2 < bytes.length(); i++) {
             int a = bytes.charAt(i);
-            if (a < 0xE3 || a > 0xEF) continue;
+            if (a < 0xE2 || a > 0xEF) continue;
             int b = bytes.charAt(i + 1), c = bytes.charAt(i + 2);
             if (b < 0x80 || b > 0xBF || c < 0x80 || c > 0xBF) continue;
             var cp = ((a & 15) << 12) | ((b & 63) << 6) | (c & 63);

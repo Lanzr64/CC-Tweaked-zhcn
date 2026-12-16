@@ -259,7 +259,7 @@ public abstract class TermMethods {
         // Keep the ordinary byte-only path allocation-free.
         for (var i = text.position(); i + 2 < text.limit(); i++) {
             var lead = text.get(i) & 0xFF;
-            if (lead < 0xE3 || lead > 0xEF) continue;
+            if (lead < 0xE2 || lead > 0xEF) continue;
             var cells = TextBuffer.decode(StandardCharsets.ISO_8859_1.decode(text.duplicate()).toString());
             if (textColour.remaining() != cells.length()) {
                 if (textColour.remaining() != text.remaining()) throw new LuaException("Arguments must be the same length");

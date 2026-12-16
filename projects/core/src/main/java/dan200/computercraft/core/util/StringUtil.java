@@ -95,9 +95,10 @@ public final class StringUtil {
 
     // Supported characters use three UTF-8 bytes and two screen columns. Keep in sync with cc.internal.cjk.
     public static boolean isCjk(int c) {
-        return (c >= 0x3000 && c <= 0x303F) || (c >= 0x3400 && c <= 0x4DBF)
+        return c == 0x2014 || c == 0x2018 || c == 0x2019 || c == 0x201C || c == 0x201D || c == 0x2026
+            || (c >= 0x3000 && c <= 0x303F) || (c >= 0x3400 && c <= 0x4DBF)
             || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF)
-            || (c >= 0xFF01 && c <= 0xFF60);
+            || (c >= 0xFF01 && c <= 0xFF60) || c == 0xFFE5;
     }
 
     public static byte[] encodeCjk(int codepoint) {

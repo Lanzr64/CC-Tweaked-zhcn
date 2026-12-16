@@ -375,7 +375,11 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
                     clear()
                     local prev = cjk.floor(sLine, nPos - 1)
                     sLine = string.sub(sLine, 1, prev) .. string.sub(sLine, nPos + 1)
-                    nScroll = math.max(0, nScroll - (nPos - prev == 3 and 2 or 1))
+                    -- Reveal only whole characters at the left edge, accounting for password masks.
+                    if nScroll > 0 then
+                        local removed = maskWidth > 0 and maskWidth or (nPos - prev == 3 and 2 or 1)
+                        nScroll = displayWidth(sLine, displayOffset(nScroll - removed))
+                    end
                     nPos = prev
                     recomplete()
                     redraw()

@@ -27,6 +27,16 @@ class TextBufferTest {
     }
 
     @Test
+    void chinesePunctuationRoundTrip() {
+        var text = "“”‘’…—￥";
+        var input = StringUtil.getClipboardString(text);
+        assertEquals(StandardCharsets.UTF_8.encode(text), input);
+        var line = new TextBuffer(TextBuffer.decode(StandardCharsets.ISO_8859_1.decode(input).toString()));
+        assertEquals(2 * text.length(), line.length());
+        for (var i = 0; i < text.length(); i++) assertEquals(text.charAt(i), line.cjkAt(i * 2));
+    }
+
+    @Test
     void incompleteOrLegacyBytesAreNotChinese() {
         for (var input : new int[][]{ { 0xe4, 0xb8 }, { 0xe4, 65, 0xad }, { 0xe3, 0x81, 0x81 }, { 129, 130, 131 } }) {
             var bytes = new String(input, 0, input.length);

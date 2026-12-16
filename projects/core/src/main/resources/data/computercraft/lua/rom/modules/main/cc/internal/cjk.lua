@@ -7,11 +7,12 @@
 local function is_cjk(s, pos)
     if pos < 0 then return false end
     local a, b, c = s:byte(pos + 1, pos + 3)
-    if not c or a < 0xe3 or a > 0xef or b < 0x80 or b > 0xbf or c < 0x80 or c > 0xbf then return false end
+    if not c or a < 0xe2 or a > 0xef or b < 0x80 or b > 0xbf or c < 0x80 or c > 0xbf then return false end
     local cp = (a - 0xe0) * 4096 + (b - 0x80) * 64 + c - 0x80
-    return cp <= 0x303f or (cp >= 0x3400 and cp <= 0x4dbf)
+    return cp == 0x2014 or cp == 0x2018 or cp == 0x2019 or cp == 0x201c or cp == 0x201d or cp == 0x2026
+        or (cp >= 0x3000 and cp <= 0x303f) or (cp >= 0x3400 and cp <= 0x4dbf)
         or (cp >= 0x4e00 and cp <= 0x9fff) or (cp >= 0xf900 and cp <= 0xfaff)
-        or (cp >= 0xff01 and cp <= 0xff60)
+        or (cp >= 0xff01 and cp <= 0xff60) or cp == 0xffe5
 end
 
 local function floor(s, pos)
@@ -29,7 +30,7 @@ local function width(s, limit)
     limit = limit or #s
     local columns, pos = limit, 0
     while pos < limit do
-        local first = s:find("[\227-\239]", pos + 1)
+        local first = s:find("[\226-\239]", pos + 1)
         if not first or first + 2 > limit then break end
         pos = first
         if is_cjk(s, first - 1) then
@@ -44,7 +45,7 @@ local function offset(s, columns, round_up)
     if columns <= 0 then return 0 end
     local pos = 0
     while pos < columns do
-        local first = s:find("[\227-\239]", pos + 1)
+        local first = s:find("[\226-\239]", pos + 1)
         if not first or first > columns then break end
         pos = first
         if is_cjk(s, first - 1) then
