@@ -23,6 +23,13 @@ class StringUtilTest {
     }
 
     @Test
+    public void clipboard_does_not_split_chinese_characters() {
+        var prefix = "A".repeat(StringUtil.MAX_PASTE_LENGTH - 2);
+        assertEquals(LuaValues.encode(prefix), StringUtil.getClipboardString(prefix + "中B"));
+        assertEquals(StringUtil.MAX_PASTE_LENGTH, StringUtil.getClipboardString("中".repeat(170) + "AB").remaining());
+    }
+
+    @Test
     public void getClipboardString_limits_length() {
         var input = "abcdefghijklmnop".repeat(50);
         var result = StringUtil.getClipboardString(input);

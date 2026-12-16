@@ -5,6 +5,7 @@
 package dan200.computercraft.core.input;
 
 import dan200.computercraft.core.computer.Computer;
+import dan200.computercraft.core.util.StringUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.ByteBuffer;
@@ -36,6 +37,11 @@ public final class EventComputerInput implements ComputerInput {
     @Override
     public void charTyped(byte chr) {
         receiver.queueEvent("char", new Object[]{ new byte[]{ chr } });
+    }
+
+    @Override
+    public void cjkTyped(int codepoint) {
+        receiver.queueEvent("char", new Object[]{ StringUtil.encodeCjk(codepoint) });
     }
 
     @Override

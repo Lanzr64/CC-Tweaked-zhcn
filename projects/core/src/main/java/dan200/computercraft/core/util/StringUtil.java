@@ -7,6 +7,7 @@ package dan200.computercraft.core.util;
 import dan200.computercraft.core.input.ComputerInput;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 
 public final class StringUtil {
     public static final int MAX_PASTE_LENGTH = 512;
@@ -92,6 +93,53 @@ public final class StringUtil {
         return chr >= 0 && chr <= 255 && chr != 0 && chr != '\r' && chr != '\n';
     }
 
+    // Supported characters use three UTF-8 bytes and two screen columns. Keep in sync with cc.internal.cjk.
+    public static boolean isCjk(int c) {
+        return (c >= 0x3000 && c <= 0x303F) || (c >= 0x3400 && c <= 0x4DBF)
+            || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF)
+            || (c >= 0xFF01 && c <= 0xFF60);
+    }
+
+    public static byte[] encodeCjk(int codepoint) {
+        return Character.toString(codepoint).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** Lua strings carry bytes. Preserve legacy single-byte names and encode larger characters as UTF-8. */
+    public static String toLuaPath(String path) {
+        StringBuilder result = null;
+        var start = 0;
+        for (var i = 0; i < path.length(); i++) {
+            if (path.charAt(i) <= 255) continue;
+            if (result == null) result = new StringBuilder(path.length());
+            result.append(path, start, i);
+            var cp = path.codePointAt(i);
+            result.append(new String(Character.toString(cp).getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1));
+            i += Character.charCount(cp) - 1;
+            start = i + 1;
+        }
+        return result == null ? path : result.append(path, start, path.length()).toString();
+    }
+
+    /** Decode complete, canonical UTF-8 sequences without replacing arbitrary CraftOS bytes. */
+    public static String fromLuaPath(String path) {
+        StringBuilder result = null;
+        var start = 0;
+        for (var i = 0; i + 1 < path.length(); i++) {
+            var lead = path.charAt(i);
+            if (lead < 0xc4 || lead > 0xf4) continue;
+            var end = i + (lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4);
+            if (end > path.length()) continue;
+            var bytes = path.substring(i, end).getBytes(StandardCharsets.ISO_8859_1);
+            var decoded = new String(bytes, StandardCharsets.UTF_8);
+            if (decoded.codePointCount(0, decoded.length()) != 1 || decoded.charAt(0) == '\ufffd') continue;
+            if (result == null) result = new StringBuilder(path.length());
+            result.append(path, start, i).append(decoded);
+            start = end;
+            i = end - 1;
+        }
+        return result == null ? path : result.append(path, start, path.length()).toString();
+    }
+
     private static boolean isAllowedInLabel(char c) {
         // Limit to ASCII and latin1, excluding '§' (Minecraft's formatting character).
         return (c >= ' ' && c <= '~') || (c >= 161 && c <= 255 && c != 167);
@@ -116,12 +164,19 @@ public final class StringUtil {
      * @return The encoded clipboard text.
      */
     public static ByteBuffer getClipboardString(String clipboard) {
-        var output = new byte[Math.min(MAX_PASTE_LENGTH, clipboard.length())];
+        var output = new byte[MAX_PASTE_LENGTH];
         var idx = 0;
 
         var iterator = clipboard.codePoints().iterator();
         while (iterator.hasNext() && idx < output.length) {
-            var chr = unicodeToTerminal(iterator.next());
+            var codepoint = iterator.next();
+            if (isCjk(codepoint)) {
+                if (idx + 3 > output.length) break;
+                System.arraycopy(encodeCjk(codepoint), 0, output, idx, 3);
+                idx += 3;
+                continue;
+            }
+            var chr = unicodeToTerminal(codepoint);
             if (chr < 0) continue; // Strip out unconvertible characters
             if (!isTypableChar(chr)) break; // Stop at untypable ones.
             output[idx++] = (byte) chr;

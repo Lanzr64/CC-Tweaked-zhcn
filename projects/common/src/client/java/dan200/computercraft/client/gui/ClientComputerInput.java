@@ -42,6 +42,11 @@ public final class ClientComputerInput implements ComputerInput {
     }
 
     @Override
+    public void cjkTyped(int codepoint) {
+        ClientNetworking.sendToServer(new KeyEventServerMessage(menu, KeyEventServerMessage.Action.CHAR, codepoint));
+    }
+
+    @Override
     public void paste(ByteBuffer contents) {
         ClientNetworking.sendToServer(new PasteEventComputerMessage(menu, contents));
     }

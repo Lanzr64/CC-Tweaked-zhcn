@@ -76,6 +76,7 @@ public final class PocketItemRenderer extends ItemMapLikeRenderer {
             FixedWidthFontRenderer.drawEmptyTerminal(quadEmitter, 0, 0, width, height);
         } else {
             FixedWidthFontRenderer.drawTerminal(quadEmitter, MARGIN, MARGIN, terminal, MARGIN, MARGIN, MARGIN, MARGIN);
+            FixedWidthFontRenderer.drawCjk(matrix, bufferSource, MARGIN, MARGIN, terminal);
         }
 
         transform.popPose();

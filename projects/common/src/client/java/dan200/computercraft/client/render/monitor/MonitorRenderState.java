@@ -34,6 +34,9 @@ public class MonitorRenderState implements ClientMonitor.RenderState {
     public long lastRenderFrame = -1;
     public @Nullable BlockPos lastRenderPos = null;
 
+    // Avoid scanning unchanged monitors for multi-byte glyphs on every frame.
+    boolean hasCjk;
+
     public int tboBuffer;
     public int tboTexture;
     public int tboUniform;

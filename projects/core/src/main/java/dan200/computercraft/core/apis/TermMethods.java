@@ -10,8 +10,10 @@ import dan200.computercraft.api.lua.LuaException;
 import dan200.computercraft.api.lua.LuaFunction;
 import dan200.computercraft.core.terminal.Palette;
 import dan200.computercraft.core.terminal.Terminal;
+import dan200.computercraft.core.terminal.TextBuffer;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 
 /**
  * A base class for all objects which interact with a terminal. Namely the {@link TermAPI} and monitors.
@@ -37,7 +39,7 @@ public abstract class TermMethods {
      */
     @LuaFunction
     public final void write(Coerced<String> text) throws LuaException {
-        var textStr = text.value();
+        var textStr = TextBuffer.decode(text.value());
         var terminal = getTerminal();
         synchronized (terminal) {
             terminal.write(textStr);
@@ -234,7 +236,7 @@ public abstract class TermMethods {
      * As with {@link #write(Coerced)}, the text will be written at the current cursor location, with the cursor
      * moving to the end of the text.
      * <p>
-     * {@code textColour} and {@code backgroundColour} must both be strings the same length as {@code text}. All
+     * {@code textColour} and {@code backgroundColour} accept one digit per column or per input byte. All
      * characters represent a single hexadecimal digit, which is converted to one of CC's colours. For instance,
      * {@code "a"} corresponds to purple.
      *
@@ -252,15 +254,42 @@ public abstract class TermMethods {
      */
     @LuaFunction
     public final void blit(ByteBuffer text, ByteBuffer textColour, ByteBuffer backgroundColour) throws LuaException {
-        if (textColour.remaining() != text.remaining() || backgroundColour.remaining() != text.remaining()) {
-            throw new LuaException("Arguments must be the same length");
+        if (textColour.remaining() != backgroundColour.remaining()) throw new LuaException("Arguments must be the same length");
+
+        // Keep the ordinary byte-only path allocation-free.
+        for (var i = text.position(); i + 2 < text.limit(); i++) {
+            var lead = text.get(i) & 0xFF;
+            if (lead < 0xE3 || lead > 0xEF) continue;
+            var cells = TextBuffer.decode(StandardCharsets.ISO_8859_1.decode(text.duplicate()).toString());
+            if (textColour.remaining() != cells.length()) {
+                if (textColour.remaining() != text.remaining()) throw new LuaException("Arguments must be the same length");
+                textColour = compactColours(cells, textColour);
+                backgroundColour = compactColours(cells, backgroundColour);
+            }
+            var terminal = getTerminal();
+            synchronized (terminal) {
+                terminal.blit(cells, textColour, backgroundColour);
+                terminal.setCursorPos(terminal.getCursorX() + cells.length(), terminal.getCursorY());
+            }
+            return;
         }
 
+        if (textColour.remaining() != text.remaining()) throw new LuaException("Arguments must be the same length");
         var terminal = getTerminal();
         synchronized (terminal) {
             terminal.blit(text, textColour, backgroundColour);
             terminal.setCursorPos(terminal.getCursorX() + text.remaining(), terminal.getCursorY());
         }
+    }
+
+    private static ByteBuffer compactColours(String cells, ByteBuffer colours) {
+        var result = ByteBuffer.allocate(cells.length());
+        var offset = colours.position();
+        for (var i = 0; i < cells.length(); i++) {
+            result.put(colours.get(offset++));
+            if (cells.charAt(i) == TextBuffer.CONTINUATION) offset++;
+        }
+        return result.flip();
     }
 
     /**

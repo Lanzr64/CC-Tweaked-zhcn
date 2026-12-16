@@ -100,6 +100,10 @@ public final class DirectFixedWidthFontRenderer {
 
     public static void drawString(QuadEmitter emitter, float x, float y, TextBuffer text, TextBuffer textColour, Palette palette) {
         for (var i = 0; i < text.length(); i++) {
+            if (text.cjkAt(i) >= 0) {
+                i++;
+                continue;
+            }
             var colour = palette.getRenderColours(getColour(textColour.charAt(i), Colour.BLACK));
 
             int index = text.charAt(i);

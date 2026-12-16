@@ -55,6 +55,8 @@ function sleep(nTime)
     until param == timer
 end
 
+local cjk
+
 function write(sText)
     expect(1, sText, "string", "number")
 
@@ -94,19 +96,23 @@ function write(sText)
         local text = string.match(sText, "^[^ \t\n]+")
         if text then
             sText = string.sub(sText, #text + 1)
-            if #text > w then
+            local columns = cjk.width(text)
+            if columns > w then
                 -- Print a multiline word
                 while #text > 0 do
                     if x > w then
                         newLine()
                     end
-                    term.write(text)
-                    text = string.sub(text, w - x + 2)
+                    local count = cjk.offset(text, w - x + 1)
+                    if count == 0 and x == 1 then count = cjk.next(text, 0) end
+                    term.write(string.sub(text, 1, count))
+                    text = string.sub(text, count + 1)
                     x, y = term.getCursorPos()
+                    if #text > 0 then newLine() end
                 end
             else
                 -- Print a word normally
-                if x + #text - 1 > w then
+                if x + columns - 1 > w then
                     newLine()
                 end
                 term.write(text)
@@ -189,22 +195,21 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
     local sx = term.getCursorPos()
 
     local function redraw(_bClear)
-        local cursor_pos = nPos - nScroll
-        if sx + cursor_pos >= w then
-            -- We've moved beyond the RHS, ensure we're on the edge.
-            nScroll = sx + nPos - w
-        elseif cursor_pos < 0 then
-            -- We've moved beyond the LHS, ensure we're on the edge.
-            nScroll = nPos
+        local column = cjk.width(sLine, nPos)
+        if column < nScroll then
+            nScroll = column
+        elseif sx + column - nScroll >= w then
+            nScroll = cjk.width(sLine, cjk.offset(sLine, sx + column - w, true))
         end
-
+        local first = cjk.offset(sLine, nScroll)
         local _, cy = term.getCursorPos()
         term.setCursorPos(sx, cy)
         local sReplace = _bClear and " " or _sReplaceChar
         if sReplace then
-            term.write(string.rep(sReplace, math.max(#sLine - nScroll, 0)))
+            term.write(string.rep(sReplace, math.max(cjk.width(sLine) - nScroll, 0)))
         else
-            term.write(string.sub(sLine, nScroll + 1))
+            local last = cjk.offset(sLine, nScroll + math.max(0, w - sx + 1))
+            term.write(string.sub(sLine, first + 1, last))
         end
 
         if nCompletion then
@@ -217,7 +222,7 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
                 term.setBackgroundColor(colors.gray)
             end
             if sReplace then
-                term.write(string.rep(sReplace, #sCompletion))
+                term.write(string.rep(sReplace, cjk.width(sCompletion)))
             else
                 term.write(sCompletion)
             end
@@ -227,7 +232,7 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
             end
         end
 
-        term.setCursorPos(sx + nPos - nScroll, cy)
+        term.setCursorPos(sx + column - nScroll, cy)
     end
 
     local function clear()
@@ -254,16 +259,7 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
     end
     while true do
         local sEvent, param, param1, param2 = os.pullEvent()
-        if sEvent == "char" then
-            -- Typed key
-            clear()
-            sLine = string.sub(sLine, 1, nPos) .. param .. string.sub(sLine, nPos + 1)
-            nPos = nPos + 1
-            recomplete()
-            redraw()
-
-        elseif sEvent == "paste" then
-            -- Pasted text
+        if sEvent == "char" or sEvent == "paste" then
             clear()
             sLine = string.sub(sLine, 1, nPos) .. param .. string.sub(sLine, nPos + 1)
             nPos = nPos + #param
@@ -284,7 +280,7 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
                 -- Left
                 if nPos > 0 then
                     clear()
-                    nPos = nPos - 1
+                    nPos = cjk.floor(sLine, nPos - 1)
                     recomplete()
                     redraw()
                 end
@@ -294,7 +290,7 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
                 if nPos < #sLine then
                     -- Move right
                     clear()
-                    nPos = nPos + 1
+                    nPos = cjk.next(sLine, nPos)
                     recomplete()
                     redraw()
                 else
@@ -356,9 +352,10 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
                 -- Backspace
                 if nPos > 0 then
                     clear()
-                    sLine = string.sub(sLine, 1, nPos - 1) .. string.sub(sLine, nPos + 1)
-                    nPos = nPos - 1
-                    if nScroll > 0 then nScroll = nScroll - 1 end
+                    local prev = cjk.floor(sLine, nPos - 1)
+                    sLine = string.sub(sLine, 1, prev) .. string.sub(sLine, nPos + 1)
+                    nScroll = math.max(0, nScroll - (nPos - prev == 3 and 2 or 1))
+                    nPos = prev
                     recomplete()
                     redraw()
                 end
@@ -376,7 +373,7 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
                 -- Delete
                 if nPos < #sLine then
                     clear()
-                    sLine = string.sub(sLine, 1, nPos) .. string.sub(sLine, nPos + 2)
+                    sLine = string.sub(sLine, 1, nPos) .. string.sub(sLine, cjk.next(sLine, nPos) + 1)
                     recomplete()
                     redraw()
                 end
@@ -400,7 +397,7 @@ function read(_sReplaceChar, _tHistory, _fnComplete, _sDefault)
             local _, cy = term.getCursorPos()
             if param1 >= sx and param1 <= w and param2 == cy then
                 -- Ensure we don't scroll beyond the current line
-                nPos = math.min(math.max(nScroll + param1 - sx, 0), #sLine)
+                nPos = cjk.offset(sLine, nScroll + param1 - sx)
                 redraw()
             end
 
@@ -448,6 +445,8 @@ function dofile(_sFile)
         error(e, 2)
     end
 end
+
+cjk = dofile("rom/modules/main/cc/internal/cjk.lua")
 
 -- Install the rest of the OS api
 function os.run(_tEnv, _sPath, ...)

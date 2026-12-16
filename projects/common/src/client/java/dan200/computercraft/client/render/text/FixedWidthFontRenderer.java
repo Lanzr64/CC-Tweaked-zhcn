@@ -11,6 +11,9 @@ import dan200.computercraft.core.terminal.Palette;
 import dan200.computercraft.core.terminal.Terminal;
 import dan200.computercraft.core.terminal.TextBuffer;
 import dan200.computercraft.core.util.Colour;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import org.joml.Matrix4f;
@@ -118,7 +121,15 @@ public final class FixedWidthFontRenderer {
     }
 
     public static void drawString(QuadEmitter emitter, float x, float y, TextBuffer text, TextBuffer textColour, Palette palette, int light) {
+        drawString(emitter, x, y, text, textColour, palette, light, false);
+    }
+
+    private static void drawString(QuadEmitter emitter, float x, float y, TextBuffer text, TextBuffer textColour, Palette palette, int light, boolean cjk) {
         for (var i = 0; i < text.length(); i++) {
+            if (cjk && text.cjkAt(i) >= 0) {
+                i++;
+                continue;
+            }
             var colour = palette.getRenderColours(getColour(textColour.charAt(i), Colour.BLACK));
 
             int index = text.charAt(i);
@@ -126,6 +137,25 @@ public final class FixedWidthFontRenderer {
             drawChar(emitter, x + i * FONT_WIDTH, y, index, colour, light);
         }
 
+    }
+
+    /** Draw after all bitmap quads, as switching font textures may flush the current vertex consumer. */
+    public static void drawCjk(Matrix4f pose, MultiBufferSource buffers, float x, float y, Terminal terminal) {
+        var font = Minecraft.getInstance().font;
+        for (var row = 0; row < terminal.getHeight(); row++) {
+            var line = terminal.getLine(row);
+            for (var col = 0; col < line.length(); col++) {
+                var codepoint = line.cjkAt(col);
+                if (codepoint < 0) continue;
+
+                var glyph = Character.toString(codepoint);
+                var colour = terminal.getPalette().getRenderColours(getColour(terminal.getTextColourLine(row).charAt(col), Colour.BLACK));
+                var left = x + col * FONT_WIDTH + (2 * FONT_WIDTH - font.width(glyph)) / 2.0f;
+                var matrix = new Matrix4f(pose).translate(left, y + row * FONT_HEIGHT, Z_OFFSET);
+                font.drawInBatch(glyph, 0, 0, colour, false, matrix, buffers, Font.DisplayMode.NORMAL, 0, FULL_BRIGHT_LIGHTMAP);
+                col++;
+            }
+        }
     }
 
     public static void drawTerminalForeground(QuadEmitter emitter, float x, float y, Terminal terminal) {
@@ -137,7 +167,7 @@ public final class FixedWidthFontRenderer {
             var rowY = y + FONT_HEIGHT * i;
             drawString(
                 emitter, x, rowY, terminal.getLine(i), terminal.getTextColourLine(i),
-                palette, FULL_BRIGHT_LIGHTMAP
+                palette, FULL_BRIGHT_LIGHTMAP, true
             );
         }
     }

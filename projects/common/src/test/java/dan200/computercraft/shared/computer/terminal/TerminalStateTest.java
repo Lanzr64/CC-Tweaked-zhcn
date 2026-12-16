@@ -4,11 +4,15 @@
 
 package dan200.computercraft.shared.computer.terminal;
 
+import dan200.computercraft.api.lua.LuaException;
+import dan200.computercraft.core.apis.TermMethods;
 import dan200.computercraft.core.terminal.Terminal;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,6 +22,29 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * Tests {@link TerminalState} round tripping works as expected.
  */
 public class TerminalStateTest {
+    @Test
+    public void chineseInputSurvivesTerminalSync() throws LuaException {
+        var terminal = new NetworkedTerminal(8, 1, true);
+        var methods = new TermMethods() {
+            @Override
+            public Terminal getTerminal() {
+                return terminal;
+            }
+        };
+        methods.blit(
+            StandardCharsets.UTF_8.encode("A中文B"),
+            StandardCharsets.US_ASCII.encode("01234567"), StandardCharsets.US_ASCII.encode("ffffffff")
+        );
+        assertEquals(6, terminal.getCursorX());
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        TerminalState.create(terminal).write(buffer);
+        var copy = read(buffer);
+        checkEqual(terminal, copy);
+        assertEquals('中', copy.getLine(0).cjkAt(1));
+        assertEquals('文', copy.getLine(0).cjkAt(3));
+        assertEquals("012457", copy.getTextColourLine(0).toString().substring(0, 6));
+    }
+
     @RepeatedTest(5)
     public void testRoundTrip() {
         var terminal = randomTerminal();

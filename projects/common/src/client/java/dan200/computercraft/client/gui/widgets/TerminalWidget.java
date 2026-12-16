@@ -203,6 +203,7 @@ public class TerminalWidget extends AbstractWidget {
             (float) innerX, (float) innerY, terminal, (float) MARGIN, (float) MARGIN, (float) MARGIN, (float) MARGIN
         );
 
+        FixedWidthFontRenderer.drawCjk(graphics.pose().last().pose(), bufferSource, innerX, innerY, terminal);
         bufferSource.endBatch();
     }
 

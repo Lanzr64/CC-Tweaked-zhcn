@@ -4,11 +4,36 @@
 
 package dan200.computercraft.core.terminal;
 
+import dan200.computercraft.core.util.StringUtil;
 import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class TextBufferTest {
+    @Test
+    void chineseClipboardRoundTrip() {
+        var input = StringUtil.getClipboardString("A中文，B");
+        assertEquals(StandardCharsets.UTF_8.encode("A中文，B"), input);
+        var line = new TextBuffer(TextBuffer.decode(StandardCharsets.ISO_8859_1.decode(input).toString()));
+        assertEquals(8, line.length());
+        assertEquals(-1, line.cjkAt(0));
+        assertEquals('中', line.cjkAt(1));
+        assertEquals(-1, line.cjkAt(2));
+        assertEquals('文', line.cjkAt(3));
+        assertEquals('，', line.cjkAt(5));
+        assertEquals(-1, line.cjkAt(7));
+    }
+
+    @Test
+    void incompleteOrLegacyBytesAreNotChinese() {
+        for (var input : new int[][]{ { 0xe4, 0xb8 }, { 0xe4, 65, 0xad }, { 0xe3, 0x81, 0x81 }, { 129, 130, 131 } }) {
+            var bytes = new String(input, 0, input.length);
+            assertEquals(bytes, TextBuffer.decode(bytes));
+        }
+    }
+
     @Test
     void testStringConstructor() {
         var textBuffer = new TextBuffer("test");

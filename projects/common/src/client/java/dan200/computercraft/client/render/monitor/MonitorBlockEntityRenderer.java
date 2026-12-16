@@ -117,6 +117,7 @@ public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBl
             var matrix = transform.last().pose();
 
             renderTerminal(matrix, originTerminal, renderState, terminal, (float) (MARGIN / xScale), (float) (MARGIN / yScale));
+            if (renderState.hasCjk) FixedWidthFontRenderer.drawCjk(matrix, bufferSource, 0, 0, terminal);
 
             transform.popPose();
         } else {
@@ -130,6 +131,16 @@ public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBl
         transform.popPose();
     }
 
+    private static boolean hasCjk(Terminal terminal) {
+        for (var y = 0; y < terminal.getHeight(); y++) {
+            var line = terminal.getLine(y);
+            for (var x = 0; x < line.length(); x++) {
+                if (line.cjkAt(x) >= 0) return true;
+            }
+        }
+        return false;
+    }
+
     private static void renderTerminal(
         Matrix4f matrix, ClientMonitor monitor, MonitorRenderState renderState, Terminal terminal, float xMargin, float yMargin
     ) {
@@ -139,6 +150,7 @@ public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBl
         var renderType = currentRenderer();
         var redraw = monitor.pollTerminalChanged();
         if (renderState.createBuffer(renderType)) redraw = true;
+        if (redraw) renderState.hasCjk = hasCjk(terminal);
 
         switch (renderType) {
             case TBO -> {

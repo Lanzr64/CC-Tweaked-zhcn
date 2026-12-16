@@ -33,6 +33,7 @@ parent, and only one of which is visible at a time.
 @since 1.6
 ]]
 
+local cjk = dofile("rom/modules/main/cc/internal/cjk.lua")
 local expect = dofile("rom/modules/main/cc/expect.lua").expect
 
 local tHex = {
@@ -189,7 +190,7 @@ function create(parent, nX, nY, nWidth, nHeight, bStartVisible)
 
     local function internalBlit(sText, sTextColor, sBackgroundColor)
         local nStart = nCursorX
-        local nEnd = nStart + #sText - 1
+        local nEnd = nStart + #sTextColor - 1
         if nCursorY >= 1 and nCursorY <= nHeight then
             if nStart <= nWidth and nEnd >= 1 then
                 -- Modify line
@@ -203,12 +204,12 @@ function create(parent, nX, nY, nWidth, nHeight, bStartVisible)
                     if nStart < 1 then
                         local nClipStart = 1 - nStart + 1
                         local nClipEnd = nWidth - nStart + 1
-                        sClippedText = string_sub(sText, nClipStart, nClipEnd)
+                        sClippedText = cjk.slice(sText, nClipStart, nClipEnd)
                         sClippedTextColor = string_sub(sTextColor, nClipStart, nClipEnd)
                         sClippedBackgroundColor = string_sub(sBackgroundColor, nClipStart, nClipEnd)
                     elseif nEnd > nWidth then
                         local nClipEnd = nWidth - nStart + 1
-                        sClippedText = string_sub(sText, 1, nClipEnd)
+                        sClippedText = cjk.slice(sText, 1, nClipEnd)
                         sClippedTextColor = string_sub(sTextColor, 1, nClipEnd)
                         sClippedBackgroundColor = string_sub(sBackgroundColor, 1, nClipEnd)
                     else
@@ -223,7 +224,7 @@ function create(parent, nX, nY, nWidth, nHeight, bStartVisible)
                     local sNewText, sNewTextColor, sNewBackgroundColor
                     if nStart > 1 then
                         local nOldEnd = nStart - 1
-                        sNewText = string_sub(sOldText, 1, nOldEnd) .. sClippedText
+                        sNewText = cjk.slice(sOldText, 1, nOldEnd) .. sClippedText
                         sNewTextColor = string_sub(sOldTextColor, 1, nOldEnd) .. sClippedTextColor
                         sNewBackgroundColor = string_sub(sOldBackgroundColor, 1, nOldEnd) .. sClippedBackgroundColor
                     else
@@ -233,7 +234,7 @@ function create(parent, nX, nY, nWidth, nHeight, bStartVisible)
                     end
                     if nEnd < nWidth then
                         local nOldStart = nEnd + 1
-                        sNewText = sNewText .. string_sub(sOldText, nOldStart, nWidth)
+                        sNewText = sNewText .. cjk.slice(sOldText, nOldStart, nWidth)
                         sNewTextColor = sNewTextColor .. string_sub(sOldTextColor, nOldStart, nWidth)
                         sNewBackgroundColor = sNewBackgroundColor .. string_sub(sOldBackgroundColor, nOldStart, nWidth)
                     end
@@ -267,14 +268,19 @@ function create(parent, nX, nY, nWidth, nHeight, bStartVisible)
 
     function window.write(sText)
         sText = tostring(sText)
-        internalBlit(sText, string_rep(tHex[nTextColor], #sText), string_rep(tHex[nBackgroundColor], #sText))
+        local width = cjk.width(sText)
+        internalBlit(sText, string_rep(tHex[nTextColor], width), string_rep(tHex[nBackgroundColor], width))
     end
 
     function window.blit(sText, sTextColor, sBackgroundColor)
         if type(sText) ~= "string" then expect(1, sText, "string") end
         if type(sTextColor) ~= "string" then expect(2, sTextColor, "string") end
         if type(sBackgroundColor) ~= "string" then expect(3, sBackgroundColor, "string") end
-        if #sTextColor ~= #sText or #sBackgroundColor ~= #sText then
+        local width = cjk.width(sText)
+        if #sTextColor == #sText and #sBackgroundColor == #sText and width ~= #sText then
+            sTextColor = cjk.colours(sText, sTextColor)
+            sBackgroundColor = cjk.colours(sText, sBackgroundColor)
+        elseif #sTextColor ~= width or #sBackgroundColor ~= width then
             error("Arguments must be the same length", 2)
         end
         sTextColor = sTextColor:lower()
@@ -567,7 +573,7 @@ function create(parent, nX, nY, nWidth, nHeight, bStartVisible)
                         tNewLines[y] = tOldLine
                     elseif new_width < nWidth then
                         tNewLines[y] = {
-                            string_sub(tOldLine[1], 1, new_width),
+                            cjk.slice(tOldLine[1], 1, new_width),
                             string_sub(tOldLine[2], 1, new_width),
                             string_sub(tOldLine[3], 1, new_width),
                         }

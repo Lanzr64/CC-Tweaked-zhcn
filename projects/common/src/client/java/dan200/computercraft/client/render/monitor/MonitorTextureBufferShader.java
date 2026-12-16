@@ -87,8 +87,10 @@ public class MonitorTextureBufferShader extends ShaderInstance {
         var pos = 0;
         for (var y = 0; y < height; y++) {
             TextBuffer text = terminal.getLine(y), textColour = terminal.getTextColourLine(y), background = terminal.getBackgroundColourLine(y);
+            var cjkEnd = 0;
             for (var x = 0; x < width; x++) {
-                buffer.put(pos, (byte) (text.charAt(x) & 0xFF));
+                if (text.cjkAt(x) >= 0) cjkEnd = x + 2;
+                buffer.put(pos, (byte) (x < cjkEnd ? ' ' : text.charAt(x)));
                 buffer.put(pos + 1, (byte) getColour(textColour.charAt(x), Colour.WHITE));
                 buffer.put(pos + 2, (byte) getColour(background.charAt(x), Colour.BLACK));
                 pos += 3;

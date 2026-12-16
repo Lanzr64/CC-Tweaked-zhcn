@@ -38,6 +38,9 @@ public interface ComputerInput {
      */
     void charTyped(byte chr);
 
+    /** Queue one multi-byte Chinese character as a single char event. */
+    void cjkTyped(int codepoint);
+
     /**
      * Paste a string.
      *

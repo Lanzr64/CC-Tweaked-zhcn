@@ -15,6 +15,7 @@ import dan200.computercraft.core.apis.handles.WriteHandle;
 import dan200.computercraft.core.filesystem.FileSystem;
 import dan200.computercraft.core.filesystem.FileSystemException;
 import dan200.computercraft.core.metrics.Metrics;
+import dan200.computercraft.core.util.StringUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.OpenOption;
@@ -86,6 +87,31 @@ public class FSAPI implements ILuaAPI {
         return filesystem;
     }
 
+    private static String errorMessage(FileSystemException error) {
+        var message = error.getMessage();
+        return message == null ? MountConstants.ACCESS_DENIED : StringUtil.toLuaPath(message);
+    }
+
+    private String resolvePath(String path) throws FileSystemException {
+        var decoded = StringUtil.fromLuaPath(path);
+        if (decoded.equals(path)) return path;
+
+        // Earlier versions stored UTF-8 bytes literally. Keep those entries accessible without migrating saves.
+        var fs = getFileSystem();
+        if (fs.exists(decoded)) return decoded;
+        var resolved = new StringBuilder();
+        for (var part : FileSystem.sanitizePath(decoded, false).split("/")) {
+            if (resolved.length() > 0) resolved.append('/');
+            var legacy = StringUtil.toLuaPath(part);
+            if (!legacy.equals(part) && !fs.exists(resolved.toString() + part) && fs.exists(resolved.toString() + legacy)) {
+                resolved.append(legacy);
+            } else {
+                resolved.append(part);
+            }
+        }
+        return resolved.toString();
+    }
+
     /**
      * Returns a list of files in a directory.
      *
@@ -103,9 +129,12 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final List<String> list(String path) throws LuaException {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
-            return getFileSystem().list(path);
+            path = resolvePath(path);
+            var names = getFileSystem().list(path);
+            names.replaceAll(StringUtil::toLuaPath);
+            return names;
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 
@@ -128,15 +157,15 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final String combine(IArguments arguments) throws LuaException {
         var result = new StringBuilder();
-        result.append(FileSystem.sanitizePath(arguments.getString(0), true));
+        result.append(FileSystem.sanitizePath(StringUtil.fromLuaPath(arguments.getString(0)), true));
 
         for (int i = 1, n = arguments.count(); i < n; i++) {
-            var part = FileSystem.sanitizePath(arguments.getString(i), true);
+            var part = FileSystem.sanitizePath(StringUtil.fromLuaPath(arguments.getString(i)), true);
             if (result.length() != 0 && !part.isEmpty()) result.append('/');
             result.append(part);
         }
 
-        return FileSystem.sanitizePath(result.toString(), true);
+        return StringUtil.toLuaPath(FileSystem.sanitizePath(result.toString(), true));
     }
 
     /**
@@ -153,7 +182,7 @@ public class FSAPI implements ILuaAPI {
      */
     @LuaFunction
     public final String getName(String path) {
-        return FileSystem.getName(path);
+        return StringUtil.toLuaPath(FileSystem.getName(StringUtil.fromLuaPath(path)));
     }
 
     /**
@@ -170,7 +199,7 @@ public class FSAPI implements ILuaAPI {
      */
     @LuaFunction
     public final String getDir(String path) {
-        return FileSystem.getDirectory(path);
+        return StringUtil.toLuaPath(FileSystem.getDirectory(StringUtil.fromLuaPath(path)));
     }
 
     /**
@@ -184,9 +213,10 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final long getSize(String path) throws LuaException {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
             return getFileSystem().getSize(path);
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 
@@ -199,6 +229,7 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final boolean exists(String path) {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
             return getFileSystem().exists(path);
         } catch (FileSystemException e) {
             return false;
@@ -214,6 +245,7 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final boolean isDir(String path) {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
             return getFileSystem().isDir(path);
         } catch (FileSystemException e) {
             return false;
@@ -229,6 +261,7 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final boolean isReadOnly(String path) {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
             return getFileSystem().isReadOnly(path);
         } catch (FileSystemException e) {
             return false;
@@ -244,9 +277,10 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final void makeDir(String path) throws LuaException {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
             getFileSystem().makeDir(path);
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 
@@ -262,9 +296,11 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final void move(String path, String dest) throws LuaException {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
+            dest = resolvePath(dest);
             getFileSystem().move(path, dest);
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 
@@ -280,9 +316,11 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final void copy(String path, String dest) throws LuaException {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
+            dest = resolvePath(dest);
             getFileSystem().copy(path, dest);
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 
@@ -298,9 +336,10 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final void delete(String path) throws LuaException {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
             getFileSystem().delete(path);
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 
@@ -369,6 +408,7 @@ public class FSAPI implements ILuaAPI {
 
         var binary = mode.indexOf('b') >= 0;
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
             switch (mode) {
                 case "r", "rb" -> {
                     var reader = getFileSystem().openForRead(path);
@@ -393,7 +433,7 @@ public class FSAPI implements ILuaAPI {
                 default -> throw new LuaException(MountConstants.UNSUPPORTED_MODE);
             }
         } catch (FileSystemException e) {
-            return new Object[]{ null, e.getMessage() };
+            return new Object[]{ null, errorMessage(e) };
         }
     }
 
@@ -414,9 +454,10 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final Object @Nullable [] getDrive(String path) throws LuaException {
         try {
+            path = resolvePath(path);
             return getFileSystem().exists(path) ? new Object[]{ getFileSystem().getMountLabel(path) } : null;
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 
@@ -434,10 +475,10 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final Object getFreeSpace(String path) throws LuaException {
         try {
-            var freeSpace = getFileSystem().getFreeSpace(path);
+            var freeSpace = getFileSystem().getFreeSpace(resolvePath(path));
             return freeSpace >= 0 ? freeSpace : "unlimited";
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 
@@ -456,10 +497,10 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final Object getCapacity(String path) throws LuaException {
         try {
-            var capacity = getFileSystem().getCapacity(path);
+            var capacity = getFileSystem().getCapacity(resolvePath(path));
             return capacity.isPresent() ? capacity.getAsLong() : null;
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 
@@ -485,6 +526,7 @@ public class FSAPI implements ILuaAPI {
     @LuaFunction
     public final Map<String, Object> attributes(String path) throws LuaException {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
+            path = resolvePath(path);
             var attributes = getFileSystem().getAttributes(path);
             Map<String, Object> result = new HashMap<>();
             result.put("modification", attributes.lastModifiedTime().toMillis());
@@ -495,7 +537,7 @@ public class FSAPI implements ILuaAPI {
             result.put("isReadOnly", getFileSystem().isReadOnly(path));
             return result;
         } catch (FileSystemException e) {
-            throw new LuaException(e.getMessage());
+            throw new LuaException(errorMessage(e));
         }
     }
 

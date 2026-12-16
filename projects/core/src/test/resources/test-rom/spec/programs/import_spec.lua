@@ -19,6 +19,22 @@ describe("The import program", function()
     end
     local function create_files(files) return { getFiles = function() return files end } end
 
+    it("keeps distinct Chinese filenames and their contents", function()
+        local files = { create_file("中文甲.txt", "第一份"), create_file("中文乙.txt", "第二份") }
+        with_window(32, 5, function()
+            local co = coroutine.create(shell.run)
+            assert(coroutine.resume(co, "import"))
+            assert(coroutine.resume(co, "file_transfer", create_files(files)))
+            expect(coroutine.status(co)):eq("dead")
+        end)
+        for name, text in pairs({ ["中文甲.txt"] = "第一份", ["中文乙.txt"] = "第二份" }) do
+            local handle = assert(fs.open(name, "rb"))
+            expect(handle.readAll()):eq(text)
+            handle.close()
+            fs.delete(name)
+        end
+    end)
+
     it("uploads files", function()
         fs.delete("transfer.txt")
 

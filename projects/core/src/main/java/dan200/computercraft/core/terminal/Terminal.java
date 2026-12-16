@@ -105,6 +105,7 @@ public class Terminal {
                 textColour[i] = new TextBuffer(BASE_16.charAt(cursorColour), this.width);
                 backgroundColour[i] = new TextBuffer(BASE_16.charAt(cursorBackgroundColour), this.width);
                 text[i].write(oldText[i]);
+                text[i].repairBoundary(this.width);
                 textColour[i].write(oldTextColour[i]);
                 backgroundColour[i].write(oldBackgroundColour[i]);
             }
@@ -170,10 +171,26 @@ public class Terminal {
         var y = cursorY;
         if (y >= 0 && y < height) {
             this.text[y].write(text, x);
+            repairEdges(x, y, text.remaining());
             this.textColour[y].write(textColour, x);
             this.backgroundColour[y].write(backgroundColour, x);
             setChanged();
         }
+    }
+
+    private void repairEdges(int x, int y, int length) {
+        if (length == 0 || x >= width || x <= -length) return;
+        text[y].repairBoundary(Math.max(0, x));
+        text[y].repairBoundary(x + Math.min(length, width - x));
+    }
+
+    public synchronized void blit(String cells, ByteBuffer foreground, ByteBuffer background) {
+        if (cursorY < 0 || cursorY >= height) return;
+        text[cursorY].write(cells, cursorX);
+        repairEdges(cursorX, cursorY, cells.length());
+        textColour[cursorY].write(foreground, cursorX);
+        backgroundColour[cursorY].write(background, cursorX);
+        setChanged();
     }
 
     public synchronized void write(String text) {
@@ -181,6 +198,7 @@ public class Terminal {
         var y = cursorY;
         if (y >= 0 && y < height) {
             this.text[y].write(text, x);
+            repairEdges(x, y, text.length());
             textColour[y].fill(BASE_16.charAt(cursorColour), x, x + text.length());
             backgroundColour[y].fill(BASE_16.charAt(cursorBackgroundColour), x, x + text.length());
             setChanged();

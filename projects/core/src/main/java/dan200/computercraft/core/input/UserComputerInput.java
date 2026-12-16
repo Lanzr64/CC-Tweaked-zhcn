@@ -70,9 +70,15 @@ public final class UserComputerInput implements ComputerInput {
         delegate.charTyped(chr);
     }
 
+    @Override
+    public void cjkTyped(int codepoint) {
+        if (StringUtil.isCjk(codepoint)) delegate.cjkTyped(codepoint);
+    }
+
     public void codepointTyped(int codepoint) {
         var terminalChar = StringUtil.unicodeToTerminal(codepoint);
         if (StringUtil.isTypableChar(terminalChar)) charTyped((byte) terminalChar);
+        else cjkTyped(codepoint);
     }
 
     private static boolean isValidClipboard(ByteBuffer buffer) {

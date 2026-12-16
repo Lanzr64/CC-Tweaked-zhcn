@@ -7,6 +7,7 @@ package dan200.computercraft.core.apis.transfer;
 import dan200.computercraft.api.lua.LuaFunction;
 import dan200.computercraft.core.apis.handles.ReadHandle;
 import dan200.computercraft.core.methods.ObjectSource;
+import dan200.computercraft.core.util.StringUtil;
 
 import java.nio.channels.SeekableByteChannel;
 import java.util.List;
@@ -37,7 +38,7 @@ public class TransferredFile implements ObjectSource {
      */
     @LuaFunction
     public final String getName() {
-        return name;
+        return StringUtil.toLuaPath(name);
     }
 
     @Override

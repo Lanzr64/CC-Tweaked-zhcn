@@ -41,7 +41,10 @@ public class KeyEventServerMessage extends ComputerServerMessage {
             case UP -> input.keyUp(key);
             case DOWN -> input.keyDown(key, false);
             case REPEAT -> input.keyDown(key, true);
-            case CHAR -> input.charTyped((byte) key);
+            case CHAR -> {
+                if (key > 255) input.cjkTyped(key);
+                else input.charTyped((byte) key);
+            }
         }
     }
 

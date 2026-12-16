@@ -9,6 +9,8 @@ import dan200.computercraft.core.terminal.Terminal;
 import dan200.computercraft.core.util.Colour;
 import net.minecraft.nbt.CompoundTag;
 
+import java.util.Arrays;
+
 public class NetworkedTerminal extends Terminal {
     public NetworkedTerminal(int width, int height, boolean colour) {
         super(width, height, colour);
@@ -19,7 +21,9 @@ public class NetworkedTerminal extends Terminal {
     }
 
     synchronized TerminalState write() {
-        var contents = new byte[width * height * 2 + Palette.PALETTE_SIZE * 3];
+        // Keep the original frame for byte-only screens. Append a high-byte plane only when needed.
+        var baseSize = width * height * 2 + Palette.PALETTE_SIZE * 3;
+        var contents = new byte[baseSize];
         var idx = 0;
 
         for (var y = 0; y < height; y++) {
@@ -27,7 +31,14 @@ public class NetworkedTerminal extends Terminal {
             var textColour = this.textColour[y];
             var backColour = backgroundColour[y];
 
-            for (var x = 0; x < width; x++) contents[idx++] = (byte) (text.charAt(x) & 0xFF);
+            for (var x = 0; x < width; x++) {
+                var cell = text.charAt(x);
+                contents[idx++] = (byte) cell;
+                if (cell > 255) {
+                    if (contents.length == baseSize) contents = Arrays.copyOf(contents, baseSize + width * height);
+                    contents[baseSize + y * width + x] = (byte) (cell >>> 8);
+                }
+            }
             for (var x = 0; x < width; x++) {
                 contents[idx++] = (byte) (getColour(backColour.charAt(x), Colour.BLACK) << 4 | getColour(textColour.charAt(x), Colour.WHITE));
             }
@@ -37,7 +48,7 @@ public class NetworkedTerminal extends Terminal {
             for (var channel : palette.getColour(i)) contents[idx++] = (byte) ((int) (channel * 0xFF) & 0xFF);
         }
 
-        assert idx == contents.length;
+        assert idx == baseSize;
         return new TerminalState(colour, width, height, cursorX, cursorY, cursorBlink, cursorColour, cursorBackgroundColour, contents);
     }
 
@@ -51,13 +62,18 @@ public class NetworkedTerminal extends Terminal {
         this.cursorColour = state.cursorFgColour;
 
         var contents = state.contents;
+        var baseSize = width * height * 2 + Palette.PALETTE_SIZE * 3;
+        var extended = contents.length == baseSize + width * height;
         var idx = 0;
         for (var y = 0; y < height; y++) {
             var text = this.text[y];
             var textColour = this.textColour[y];
             var backColour = backgroundColour[y];
 
-            for (var x = 0; x < width; x++) text.setChar(x, (char) (contents[idx++] & 0xFF));
+            for (var x = 0; x < width; x++) {
+                var high = extended ? contents[baseSize + y * width + x] << 8 : 0;
+                text.setChar(x, (char) (high | (contents[idx++] & 0xFF)));
+            }
             for (var x = 0; x < width; x++) {
                 var colour = contents[idx++];
                 backColour.setChar(x, BASE_16.charAt((colour >> 4) & 0xF));
@@ -72,7 +88,7 @@ public class NetworkedTerminal extends Terminal {
             palette.setColour(i, r, g, b);
         }
 
-        assert idx == contents.length;
+        assert idx == baseSize;
         setChanged();
     }
 
