@@ -12,6 +12,7 @@ local require = dofile("rom/modules/main/cc/internal/tiny_require.lua")
 local expect = require("cc.expect")
 local expect, field = expect.expect, expect.field
 local wrap = require("cc.strings").wrap
+local cjk = require("cc.internal.cjk")
 
 --- Slowly writes string text at current cursor position,
 -- character-by-character.
@@ -35,9 +36,12 @@ function slowWrite(text, rate)
     local wrapped_lines = wrap(tostring(text), (term.getSize()))
     local wrapped_str = table.concat(wrapped_lines, "\n")
 
-    for n = 1, #wrapped_str do
+    local pos = 0
+    while pos < #wrapped_str do
+        local last = cjk.next(wrapped_str, pos)
         sleep(to_sleep)
-        write(wrapped_str:sub(n, n))
+        write(wrapped_str:sub(pos + 1, last))
+        pos = last
     end
 end
 
@@ -185,7 +189,7 @@ local function tabulateCommon(bPaged, ...)
                 if ty ~= "string" and ty ~= "number" then
                     error("bad argument #" .. n .. "." .. nu .. " (string expected, got " .. ty .. ")", 3)
                 end
-                nMaxLen = math.max(#tostring(sItem) + 1, nMaxLen)
+                nMaxLen = math.max(cjk.width(tostring(sItem)) + 1, nMaxLen)
             end
         end
     end

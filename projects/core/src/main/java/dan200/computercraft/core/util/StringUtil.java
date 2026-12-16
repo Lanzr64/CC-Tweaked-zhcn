@@ -104,12 +104,17 @@ public final class StringUtil {
         return Character.toString(codepoint).getBytes(StandardCharsets.UTF_8);
     }
 
-    /** Lua strings carry bytes. Preserve legacy single-byte names and encode larger characters as UTF-8. */
+    /** Encode paths without letting literal Latin-1 characters masquerade as a UTF-8 sequence. */
     public static String toLuaPath(String path) {
         StringBuilder result = null;
         var start = 0;
         for (var i = 0; i < path.length(); i++) {
-            if (path.charAt(i) <= 255) continue;
+            var ch = path.charAt(i);
+            if (ch <= 255) {
+                if (ch < 0xc2 || ch > 0xf4 || i + 1 == path.length()) continue;
+                var next = path.charAt(i + 1);
+                if (next < 0x80 || next > 0xbf) continue;
+            }
             if (result == null) result = new StringBuilder(path.length());
             result.append(path, start, i);
             var cp = path.codePointAt(i);
@@ -126,7 +131,7 @@ public final class StringUtil {
         var start = 0;
         for (var i = 0; i + 1 < path.length(); i++) {
             var lead = path.charAt(i);
-            if (lead < 0xc4 || lead > 0xf4) continue;
+            if (lead < 0xc2 || lead > 0xf4) continue;
             var end = i + (lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4);
             if (end > path.length()) continue;
             var bytes = path.substring(i, end).getBytes(StandardCharsets.ISO_8859_1);

@@ -23,6 +23,16 @@ describe("The window library", function()
     end)
 
     describe("Window.blit", function()
+        it("ignores empty writes inside a wide character", function()
+            local w = mk()
+            w.blit("A中文", "01234", "fffff")
+            w.setCursorPos(3, 1)
+            w.write("")
+            w.blit("", "", "")
+            expect({ w.getLine(1) }):same { "A中文", "01234", "fffff" }
+            expect(w.getCursorPos()):eq(3)
+        end)
+
         it("keeps wide characters aligned when clipping, overwriting and resizing", function()
             local w = mk()
             w.blit("A中文", "01234", "fffff")

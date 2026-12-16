@@ -6,6 +6,16 @@ local helpers = require "test_helpers"
 
 describe("The textutils library", function()
     describe("textutils.slowWrite", function()
+        it("writes each wide character in a single step", function()
+            local count = 0
+            stub(_G, "sleep", function() count = count + 1 end)
+            local w = helpers.with_window(4, 2, function()
+                textutils.slowWrite("中文")
+            end)
+            expect(w.getLine(1)):eq("中文")
+            expect(count):eq(2)
+        end)
+
         it("validates arguments", function()
             expect.error(textutils.slowWrite, nil, false):eq("bad argument #2 (number expected, got boolean)")
         end)

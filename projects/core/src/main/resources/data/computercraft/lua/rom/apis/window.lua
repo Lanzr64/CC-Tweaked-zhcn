@@ -189,6 +189,7 @@ function create(parent, nX, nY, nWidth, nHeight, bStartVisible)
     end
 
     local function internalBlit(sText, sTextColor, sBackgroundColor)
+        if sText == "" then return end
         local nStart = nCursorX
         local nEnd = nStart + #sTextColor - 1
         if nCursorY >= 1 and nCursorY <= nHeight then

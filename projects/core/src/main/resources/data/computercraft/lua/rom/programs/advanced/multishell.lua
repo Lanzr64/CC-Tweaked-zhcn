@@ -22,6 +22,7 @@
 -- @since 1.6
 
 local expect = dofile("rom/modules/main/cc/expect.lua").expect
+local cjk = dofile("rom/modules/main/cc/internal/cjk.lua")
 
 -- Setup process switching
 local parentTerm = term.current()
@@ -179,7 +180,7 @@ local function redrawMenu()
                 parentTerm.setBackgroundColor(menuOtherBgColor)
             end
             parentTerm.write(" " .. tProcesses[n].sTitle .. " ")
-            nCharCount = nCharCount + #tProcesses[n].sTitle + 2
+            nCharCount = nCharCount + cjk.width(tProcesses[n].sTitle) + 2
         end
         if nCharCount > nSize then
             parentTerm.setTextColor(menuOtherTextColor)
@@ -374,7 +375,7 @@ while #tProcesses > 0 do
                     tabStart = 2
                 end
                 for n = nScrollPos, #tProcesses do
-                    local tabEnd = tabStart + #tProcesses[n].sTitle + 1
+                    local tabEnd = tabStart + cjk.width(tProcesses[n].sTitle) + 1
                     if x >= tabStart and x <= tabEnd then
                         selectProcess(n)
                         redrawMenu()

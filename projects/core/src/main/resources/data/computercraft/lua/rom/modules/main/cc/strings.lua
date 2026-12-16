@@ -10,6 +10,7 @@
 
 local expect = require("cc.expect")
 local expect, range = expect.expect, expect.range
+local cjk = require("cc.internal.cjk")
 
 --[[- Wraps a block of text, so that each line fits within the given width.
 
@@ -56,21 +57,34 @@ local function wrap(text, width)
         else
             local word = match(text, "^[^ \t\n]+", pos)
             pos = pos + #word
-            if #word > width then
-                -- Print a multiline word
+            local word_width = cjk.width(word)
+            if word_width > width then
+                -- Preserve CraftOS's first-line break for single-byte text.
+                local used = cjk.width(current_line)
+                local remaining = width - used
+                if word_width == #word and used == #current_line then remaining = remaining - 1 end
                 while #word > 0 do
-                    local space_remaining = width - #current_line - 1
-                    if space_remaining <= 0 then
+                    local count = cjk.offset(word, remaining)
+                    if count == 0 and (current_line ~= "" or remaining < width) then
                         push_line()
-                        space_remaining = width
+                        count = cjk.offset(word, width)
                     end
-
-                    current_line = current_line .. sub(word, 1, space_remaining)
-                    word = sub(word, space_remaining + 1)
+                    if count == 0 then
+                        -- A one-column line cannot contain a wide character.
+                        current_line = " "
+                        count = cjk.next(word, 0)
+                    else
+                        current_line = current_line .. sub(word, 1, count)
+                    end
+                    word = sub(word, count + 1)
+                    if #word > 0 then
+                        push_line()
+                        remaining = width
+                    end
                 end
             else
                 -- Print a word normally
-                if width - #current_line < #word then push_line() end
+                if width - cjk.width(current_line) < word_width then push_line() end
                 current_line = current_line .. word
             end
         end
@@ -80,8 +94,7 @@ local function wrap(text, width)
 
     -- Trim whitespace longer than width.
     for k, line in pairs(lines) do
-        line = line:sub(1, width)
-        lines[k] = line
+        lines[k] = cjk.slice(line, 1, width)
     end
 
     return lines
@@ -102,12 +115,8 @@ local function ensure_width(line, width)
     expect(2, width, "number", "nil")
     width = width or term.getSize()
 
-    line = line:sub(1, width)
-    if #line < width then
-        line = line .. (" "):rep(width - #line)
-    end
-
-    return line
+    line = cjk.slice(line, 1, width)
+    return line .. (" "):rep(width - cjk.width(line))
 end
 
 --[[- Split a string into parts, each separated by a deliminator.

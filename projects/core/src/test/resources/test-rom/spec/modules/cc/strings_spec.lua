@@ -6,6 +6,14 @@ describe("cc.strings", function()
     local str = require("cc.strings")
 
     describe("wrap", function()
+        it("wraps wide characters by columns without splitting UTF-8 bytes", function()
+            expect(str.wrap("中文", 4)):same { "中文" }
+            expect(str.wrap("A中文B", 3)):same { "A中", "文B" }
+            expect(str.wrap("中文A", 3)):same { "中", "文A" }
+            expect(str.wrap("中A", 1)):same { " ", "A" }
+            expect(str.wrap("中 A", 4)):same { "中 A" }
+        end)
+
         it("validates arguments", function()
             str.wrap("test string is long")
             str.wrap("test string is long", 11)
@@ -30,6 +38,12 @@ describe("cc.strings", function()
     end)
 
     describe("ensure_width", function()
+        it("pads a clipped half of a wide character with a space", function()
+            expect(str.ensure_width("中文", 4)):eq("中文")
+            expect(str.ensure_width("中文", 3)):eq("中 ")
+            expect(str.ensure_width("中文", 5)):eq("中文 ")
+        end)
+
         it("validates arguments", function()
             str.wrap("test string is long")
             str.wrap("test string is long", 11)

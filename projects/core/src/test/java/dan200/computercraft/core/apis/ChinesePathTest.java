@@ -61,8 +61,16 @@ class ChinesePathTest {
         fs.delete(luaName);
 
         Files.writeString(root.resolve(luaName), "old");
-        assertEquals(3, fs.getSize(luaName));
-        Files.writeString(root.resolve(name), "newer");
-        assertEquals(5, fs.getSize(luaName));
+        assertFalse(fs.exists(luaName));
+        assertNull(fs.open(luaName, "rb")[0]);
+        assertFalse(fs.list("").contains(luaName));
+
+        assertInstanceOf(WriteHandle.class, fs.open(luaName, "wb")[0]).close();
+        assertTrue(Files.exists(root.resolve(name)));
+        assertEquals(1, fs.list("").stream().filter(luaName::equals).count());
+        assertEquals("old", Files.readString(root.resolve(luaName)));
+        fs.delete(luaName);
+        assertFalse(fs.exists(luaName));
+        assertEquals("old", Files.readString(root.resolve(luaName)));
     }
 }
